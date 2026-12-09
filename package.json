@@ -1,0 +1,12 @@
+{
+  "name": "clubhub",
+  "version": "1.0.0",
+  "description": "ClubHub - a website where university clubs post events and students sign up",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "author": "Mereikhan Sholanbayev, Damir Kurmashev, Zarina Kabdrakhmanova",
+  "license": "ISC",
+  "type": "commonjs"
+}
