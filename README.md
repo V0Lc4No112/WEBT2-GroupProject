@@ -2,7 +2,7 @@
 
 ClubHub is a website for university clubs. Clubs post their events, and students find events and sign up for them in one place.
 
-This is Assignment 2 of our final project: the server from Assignment 1 is rewritten with Express.js. The code is organized into routes, controllers and middleware (MVC style), and contact form messages are saved to `data/messages.json`.
+This is Assignment 3 of our final project: the Express project from Assignment 2 now has a PostgreSQL database and a JSON API for clubs and events. The pages from Assignment 2 still work.
 
 ## Team
 
@@ -14,17 +14,89 @@ This is Assignment 2 of our final project: the server from Assignment 1 is rewri
 
 ## Install and run
 
-You need Node.js installed.
+You need Node.js 18 or newer and PostgreSQL installed.
+
+1. Create the database in pgAdmin (Databases > Create > Database, name `clubhub`) or with SQL:
 
 ```
-cd ClubHub
+CREATE DATABASE clubhub;
+```
+
+2. Copy `.env.example` to a new file `.env` and replace `your_password` with your PostgreSQL password:
+
+```
+DATABASE_URL=postgres://postgres:your_password@localhost:5432/clubhub
+```
+
+3. Install the packages and start the server:
+
+```
 npm install
 npm start
 ```
 
-Then open http://localhost:3000 in the browser. Every request is logged to the console with the time, method and URL.
+Then open http://localhost:3000 in the browser. The tables are created automatically when the server starts, and three example clubs and events are added if the tables are empty.
 
-## Routes
+## Database
+
+![ER diagram](docs/er-diagram.png)
+
+One club has many events. `events.club_id` is a foreign key to `clubs.id`. The SQL is in `db/schema.sql`.
+
+**clubs**
+
+| Field | Type | Meaning |
+|---|---|---|
+| id | SERIAL, primary key | Club id |
+| name | TEXT, unique | Club name |
+| description | TEXT | What the club does |
+
+**events**
+
+| Field | Type | Meaning |
+|---|---|---|
+| id | SERIAL, primary key | Event id |
+| title | TEXT | Event title |
+| location | TEXT | Where it takes place |
+| event_date | DATE | Date, `YYYY-MM-DD` |
+| club_id | INTEGER, foreign key | Club that organizes the event |
+
+## API routes
+
+| Method | Route | What it does | Status |
+|---|---|---|---|
+| GET | `/api/events` | All events sorted by id, with the club name | 200 |
+| GET | `/api/events/:id` | One event | 200, 400, 404 |
+| POST | `/api/events` | Create an event | 201, 400 |
+| PUT | `/api/events/:id` | Update an event | 200, 400, 404 |
+| DELETE | `/api/events/:id` | Delete an event | 200, 400, 404 |
+| GET | `/api/clubs` | All clubs | 200 |
+| GET | `/api/info` | Project name, team and version | 200 |
+| GET | `/api/external` | Current weather in Astana | 200, 502 |
+| any | any other `/api/...` URL | JSON error | 404 |
+
+JSON body for POST and PUT (all fields are required):
+
+```
+{
+  "title": "Chess for beginners",
+  "location": "Room 205",
+  "event_date": "2027-03-01",
+  "club_id": 1
+}
+```
+
+All API errors look like `{ "error": "Invalid id" }`. Database errors return 500.
+
+### External API
+
+`/api/external` uses [Open-Meteo](https://open-meteo.com), a free weather API without a key. It returns the city, time, temperature (°C) and wind speed (km/h), so clubs can check the weather for outdoor events. If Open-Meteo does not answer, the route returns 502.
+
+### Testing
+
+Import `postman_collection.json` into Postman and run the collection while the server is running. It has 20 requests, including error cases.
+
+## Page routes
 
 | Method | Route | What it does | Status |
 |---|---|---|---|
@@ -34,35 +106,41 @@ Then open http://localhost:3000 in the browser. Every request is logged to the c
 | POST | `/contact` | Validates the form and saves the message to `data/messages.json` | 200, or 400 if a field is missing |
 | GET | `/search?q=...` | Shows the value of the query parameter `q` | 200, or 400 if `q` is missing |
 | GET | `/item/:id` | Shows the value of the route parameter `id` | 200 |
-| GET | `/style.css` | Shared stylesheet, served by `express.static()` | 200 |
-| any | any other URL | 404 page | 404 |
+| any | any other URL | HTML 404 page | 404 |
 
 ## Project structure
 
 ```
 ClubHub/
-├── public/style.css              shared CSS, served by express.static()
-├── views/
-│   ├── index.html, about.html, contact.html, 404.html
-│   └── layout.js                 builds pages for search, item and form results
+├── db/
+│   ├── index.js                  connection pool, creates the tables
+│   └── schema.sql                tables and example data
+├── docs/er-diagram.png           ER diagram
 ├── routes/
+│   ├── eventRoutes.js            /api/events
+│   ├── apiRoutes.js              /api/clubs, /api/info, /api/external
 │   ├── pageRoutes.js             /, /about, /search, /item/:id
 │   └── contactRoutes.js          GET and POST /contact
 ├── controllers/
-│   ├── pageController.js         page handlers and the 404 handler
+│   ├── eventController.js        CRUD and validation for events
+│   ├── apiController.js          clubs, info, weather, API errors
+│   ├── pageController.js         page handlers and the HTML 404 handler
 │   └── contactController.js      form validation and saving messages
 ├── middleware/logger.js          logs method and URL of every request
+├── views/                        HTML pages and layout.js
+├── public/style.css              shared CSS
 ├── data/messages.json            saved contact messages
+├── .env.example                  example of the .env file
+├── postman_collection.json       Postman requests for the API
 ├── app.js                        sets up Express, middleware and routes
 ├── package.json
-├── .gitignore
 └── README.md
 ```
 
 ## Team contributions
 
-| Member | Assignment 1 | Assignment 2 |
-|---|---|---|
-| Mereikhan Sholanbayev | Project setup, http server, request logging, README | Moved the project to Express: `app.js`, logger middleware, `package.json`, README |
-| Damir Kurmashev | 404 page | Page routes and controller, query and route parameters (`/search`, `/item/:id`), 404 handler, page layout, Home and About updates |
-| Zarina Kabdrakhmanova | Home, About and Contact pages, shared CSS | Contact form, POST route and controller, validation with status 400, saving to `messages.json`, form styles |
+| Member | Assignment 1 | Assignment 2 | Assignment 3 |
+|---|---|---|---|
+| Mereikhan Sholanbayev | Project setup, http server, request logging, README | Moved the project to Express: `app.js`, logger middleware, `package.json`, README | Database: `db/`, ER diagram, `.env` setup, `app.js`, README |
+| Damir Kurmashev | 404 page | Page routes and controller, query and route parameters (`/search`, `/item/:id`), 404 handler, page layout, Home and About updates | Events CRUD API with JOIN and validation |
+| Zarina Kabdrakhmanova | Home, About and Contact pages, shared CSS | Contact form, POST route and controller, validation with status 400, saving to `messages.json`, form styles | Clubs, info and weather routes, JSON errors, Postman collection |
